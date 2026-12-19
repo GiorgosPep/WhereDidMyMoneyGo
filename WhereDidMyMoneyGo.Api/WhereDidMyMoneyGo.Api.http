@@ -1,0 +1,11 @@
+@WhereDidMyMoneyGo.Api_HostAddress = http://localhost:5098
+
+GET {{WhereDidMyMoneyGo.Api_HostAddress}}/openapi/v1.json
+Accept: application/json
+
+###
+
+GET {{WhereDidMyMoneyGo.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
