@@ -1,7 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using WhereDidMyMoneyGo.Api.Authorization;
 using WhereDidMyMoneyGo.Api.Model;
-using WhereDidMyMoneyGo.Api.Model;
 
 namespace WhereDidMyMoneyGo.Api.Data;
 
