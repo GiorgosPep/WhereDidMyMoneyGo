@@ -12,6 +12,18 @@ public class UserRepository : BaseRepository<User>, IUserRepository
         => DbSet.Include(u => u.Role)
                 .FirstOrDefaultAsync(u => u.Email == email, ct);
 
+    public Task<User?> GetByEmailWithRoleAndCapabilitiesAsync(string email, CancellationToken ct = default)
+        => DbSet.Include(u => u.Role)
+                    .ThenInclude(r => r.RoleCapabilities)
+                        .ThenInclude(rc => rc.Capability)
+                .FirstOrDefaultAsync(u => u.Email == email, ct);
+
+    public Task<User?> GetByIdWithRoleAndCapabilitiesAsync(int id, CancellationToken ct = default)
+        => DbSet.Include(u => u.Role)
+                    .ThenInclude(r => r.RoleCapabilities)
+                        .ThenInclude(rc => rc.Capability)
+                .FirstOrDefaultAsync(u => u.Id == id, ct);
+
     public Task<bool> EmailExistsAsync(string email, CancellationToken ct = default)
         => DbSet.AnyAsync(u => u.Email == email, ct);
 }

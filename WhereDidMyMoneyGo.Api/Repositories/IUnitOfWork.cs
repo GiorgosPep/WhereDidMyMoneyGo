@@ -3,7 +3,7 @@ using WhereDidMyMoneyGo.Api.Repositories;
 
 namespace WhereDidMyMoneyGo.Api.UnitOfWork;
 
-public interface IUnitOfWork : IAsyncDisposable, IDisposable
+public interface IUnitOfWork
 {
     IUserRepository Users { get; }
     IRoleRepository Roles { get; }
