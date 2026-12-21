@@ -16,7 +16,8 @@ public class BaseRepository<T> : IBaseRepository<T> where T : class
     }
 
     public IQueryable<T> Query() => DbSet;
-    public IQueryable<T> QueryNoTracking() => DbSet.AsNoTracking();
+    public IQueryable<T> QueryNoTracking() => DbSet.AsNoTracking();         // Χρησιμοποιούμε AsNoTracking() για να αποφύγουμε την παρακολούθηση των οντοτήτων από το DbContext,
+                                                                            // κάτι που μπορεί να βελτιώσει την απόδοση όταν δεν χρειάζεται να ενημερώσουμε τις οντότητες.
 
     public async Task<T?> GetByIdAsync(params object[] keyValues)
         => await DbSet.FindAsync(keyValues);
