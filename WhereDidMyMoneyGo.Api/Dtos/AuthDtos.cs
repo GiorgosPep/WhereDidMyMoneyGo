@@ -4,7 +4,8 @@ public record RegisterRequest(
     string Email,
     string Password,
     string FirstName,
-    string LastName);
+    string LastName,
+    string? Role = null);
 
 public record LoginRequest(
     string Email,

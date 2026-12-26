@@ -15,4 +15,20 @@ public static class CapabilityCodes
     public const string UsersManage = "Users.Manage";
     public const string GlobalCategoriesManage = "GlobalCategories.Manage";
     public const string RolesManage = "Roles.Manage";
+
+    /// <summary>
+    /// Χρησιμοποιείται για να εγγραφεί ένα authorization policy ανά capability.
+    /// Όταν προσθέτεις νέο capability, πρόσθεσέ το ΚΑΙ εδώ.
+    /// </summary>
+    public static readonly string[] All =
+    [
+        TransactionsManage,
+        CategoriesManage,
+        BudgetsManage,
+        StatisticsView,
+        ProfileManage,
+        UsersManage,
+        GlobalCategoriesManage,
+        RolesManage
+    ];
 }

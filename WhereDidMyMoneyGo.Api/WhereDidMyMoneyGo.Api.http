@@ -1,11 +1,117 @@
-@WhereDidMyMoneyGo.Api_HostAddress = http://localhost:5098
+@host = http://localhost:5089
 
-GET {{WhereDidMyMoneyGo.Api_HostAddress}}/openapi/v1.json
-Accept: application/json
+### 1) Register — ΤΡΕΞΕ ΑΥΤΟ ΠΡΩΤΑ και αντίγραψε το accessToken
+POST {{host}}/api/auth/register
+Content-Type: application/json
 
-###
+{
+  "email": "giorgos@example.com",
+  "password": "Test1234",
+  "firstName": "Γιώργος",
+  "lastName": "Πέππας"
+}
 
-GET {{WhereDidMyMoneyGo.Api_HostAddress}}/weatherforecast/
-Accept: application/json
+### 2) Login
+# @name login
+POST {{host}}/api/auth/login
+Content-Type: application/json
 
-###
+{
+  "email": "giorgos@example.com",
+  "password": "Test1234"
+}
+
+### Βάλε εδώ το token από το response παραπάνω
+@token = PASTE_ACCESS_TOKEN_HERE
+
+### Login ως Admin
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@wdmmg.local",
+  "password": "YOUR_ADMIN_PASSWORD"
+}
+
+### Profile — Get
+GET {{host}}/api/profile
+Authorization: Bearer {{token}}
+
+### Profile — Update
+PUT {{host}}/api/profile
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "firstName": "Γιώργος",
+  "lastName": "Παππαδόπουλος"
+}
+
+### Categories — λίστα (δικές μου + γενικές)
+GET {{host}}/api/categories
+Authorization: Bearer {{token}}
+
+### Categories — Create
+POST {{host}}/api/categories
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Καφές",
+  "type": 1,
+  "color": "#6D4C41",
+  "icon": "coffee"
+}
+
+### Transactions — Create (CategoryId 3 = γενική "Σούπερ μάρκετ")
+POST {{host}}/api/transactions
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "amount": 45.80,
+  "date": "2026-12-20",
+  "description": "Ψώνια εβδομάδας",
+  "categoryId": 3
+}
+
+### Transactions — Range
+GET {{host}}/api/transactions?from=2026-01-01&to=2026-12-31
+Authorization: Bearer {{token}}
+
+### Budgets — Create ανά κατηγορία
+POST {{host}}/api/budgets
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "year": 2026,
+  "month": 12,
+  "amount": 400,
+  "categoryId": 3
+}
+
+### Budgets — Create συνολικό (categoryId = null)
+POST {{host}}/api/budgets
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "year": 2026,
+  "month": 12,
+  "amount": 2000,
+  "categoryId": null
+}
+
+### Budgets — λίστα μήνα
+GET {{host}}/api/budgets?year=2026&month=12
+Authorization: Bearer {{token}}
+
+### ΔΟΚΙΜΗ: χωρίς token → 401
+GET {{host}}/api/categories
+
+### ΔΟΚΙΜΗ: Admin σε endpoint χρήστη → 403
+# Κάνε login ως admin, βάλε το token του εδώ και τρέξε:
+# Ο admin ΔΕΝ έχει το capability Transactions.Manage
+GET {{host}}/api/transactions?from=2026-01-01&to=2026-12-31
+Authorization: Bearer PASTE_ADMIN_TOKEN_HERE

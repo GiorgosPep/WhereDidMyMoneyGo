@@ -1,48 +1,68 @@
 using DotNetEnv;
-using Microsoft.EntityFrameworkCore;
+using Serilog;
+using WhereDidMyMoneyGo.Api.Core.Extensions;
 using WhereDidMyMoneyGo.Api.Data;
 
-// Φόρτωσε το .env πριν φτιαχτεί ο builder, ώστε να είναι διαθέσιμες οι μεταβλητές.
+// Load the .env file before the builder is created, so the
+// environment variables are available when configuration is read.
 Env.TraversePath().Load();
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Πάρε το connection string από το appsettings και αντικατέστησε το placeholder
-// με την τιμή της environment variable.
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
-    ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
+builder.AddApplicationLogging();
 
-connectionString = Environment.ExpandEnvironmentVariables(connectionString);
+string connectionString = builder.Configuration.GetRequiredConnectionString("DefaultConnection");
 
-// Το ExpandEnvironmentVariables χειρίζεται %VAR% αλλά όχι ${VAR}, οπότε κάνουμε
-// χειροκίνητη αντικατάσταση για ${...} placeholders.
-connectionString = System.Text.RegularExpressions.Regex.Replace(
-    connectionString,
-    @"\$\{([^}]+)\}",
-    match =>
-    {
-        var name = match.Groups[1].Value;
-        var value = Environment.GetEnvironmentVariable(name);
-        if (string.IsNullOrEmpty(value))
-            throw new InvalidOperationException($"Environment variable '{name}' is not set.");
-        return value;
-    });
-
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(connectionString));
+builder.Services.AddDataAccess(connectionString);
+builder.Services.AddApplicationServices();
+builder.Services.AddJwtAuthentication(builder.Configuration);
+builder.Services.AddCapabilityAuthorization();
+builder.Services.AddFrontendCors(builder.Configuration);
+builder.Services.AddGlobalExceptionHandling();
 
 builder.Services.AddControllers();
-builder.Services.AddOpenApi();
+builder.Services.AddSwaggerDocumentation();
 
 var app = builder.Build();
 
+// First in the pipeline so it catches exceptions from everything after it
+app.UseExceptionHandler();
+
+app.UseSerilogRequestLogging();
+
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.UseSwagger();
+    app.UseSwaggerUI(options =>
+    {
+        options.SwaggerEndpoint("/swagger/v1/swagger.json", "Where Did My Money Go API v1");
+        options.RoutePrefix = "swagger";
+    });
 }
 
 app.UseHttpsRedirection();
+
+app.UseCors();
+
+// Order matters: Authentication (who you are) before Authorization (what you can do)
+app.UseAuthentication();
 app.UseAuthorization();
+
 app.MapControllers();
 
-app.Run();
+try
+{
+    Log.Information("Starting WhereDidMyMoneyGo API");
+
+    await DatabaseSeeder.SeedAdminAsync(app.Services);
+
+    await app.RunAsync();
+}
+catch (Exception ex)
+{
+    Log.Fatal(ex, "Application terminated unexpectedly");
+}
+finally
+{
+    await Log.CloseAndFlushAsync();
+}   
