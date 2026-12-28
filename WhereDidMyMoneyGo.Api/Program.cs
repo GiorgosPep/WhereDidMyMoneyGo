@@ -1,4 +1,5 @@
 using DotNetEnv;
+using Microsoft.EntityFrameworkCore;
 using Serilog;
 using WhereDidMyMoneyGo.Api.Core.Extensions;
 using WhereDidMyMoneyGo.Api.Data;
@@ -13,7 +14,8 @@ builder.AddApplicationLogging();
 
 string connectionString = builder.Configuration.GetRequiredConnectionString("DefaultConnection");
 
-builder.Services.AddDataAccess(connectionString);
+builder.Services.AddDbContext<AppDbContext>(options => options.UseSqlServer(connectionString));
+builder.Services.AddRepositories();
 builder.Services.AddApplicationServices();
 builder.Services.AddJwtAuthentication(builder.Configuration);
 builder.Services.AddCapabilityAuthorization();

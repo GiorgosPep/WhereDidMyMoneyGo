@@ -14,9 +14,8 @@ namespace WhereDidMyMoneyGo.Api.Core.Extensions;
 
 public static class ServiceCollectionExtensions
 {
-    public static IServiceCollection AddDataAccess(this IServiceCollection services, string connectionString)
+    public static IServiceCollection AddRepositories(this IServiceCollection services)
     {
-        services.AddDbContext<AppDbContext>(options => options.UseSqlServer(connectionString));
 
         services.AddScoped(typeof(IBaseRepository<>), typeof(BaseRepository<>));
 
