@@ -18,13 +18,6 @@ public static class ServiceCollectionExtensions
     {
 
         services.AddScoped(typeof(IBaseRepository<>), typeof(BaseRepository<>));
-
-        services.AddScoped<IUserRepository, UserRepository>();
-        services.AddScoped<IRoleRepository, RoleRepository>();
-        services.AddScoped<ICategoryRepository, CategoryRepository>();
-        services.AddScoped<ITransactionRepository, TransactionRepository>();
-        services.AddScoped<IBudgetRepository, BudgetRepository>();
-
         services.AddScoped<IUnitOfWork, UnitOfWork.UnitOfWork>();
 
         return services;

@@ -59,7 +59,7 @@ public class AppDbContext : DbContext
 
                 case EntityState.Deleted:
                     // Soft delete: αντί για DELETE, UPDATE μόνο στα πεδία διαγραφής.
-                    // Το Unchanged εξασφαλίζει ότι δεν θα γραφτεί κανένα άλλο πεδίο.
+                    // Το Unchanged εξασφαλίζει ότι δεν θα γραφτεί κανένα άλλο πεδιο.
                     entry.State = EntityState.Unchanged;
 
                     entry.Property(x => x.IsDeleted).CurrentValue = true;
@@ -136,7 +136,7 @@ public class AppDbContext : DbContext
             e.ToTable("RoleCapabilities");
             e.HasKey(x => new { x.RoleId, x.CapabilityId });
 
-            // Κρύβει τις αναθέσεις όταν ο ρόλος ή το capability είναι soft-deleted
+            // Κρύβει τις αναθέσεις όταν ο ρόλος ή το capability είναι soft-delete
             e.HasQueryFilter(x => !x.Role.IsDeleted && !x.Capability.IsDeleted);
 
             e.HasOne(x => x.Role)
@@ -195,7 +195,7 @@ public class AppDbContext : DbContext
 
             e.Property(x => x.Name).HasMaxLength(100).IsRequired();
             e.Property(x => x.Type).HasConversion<string>().HasMaxLength(20).IsRequired();
-            e.Property(x => x.Color).HasMaxLength(7);   // #RRGGBB
+            e.Property(x => x.Color).HasMaxLength(7);   
             e.Property(x => x.Icon).HasMaxLength(50);
 
             // Μοναδικό όνομα ανά χρήστη και τύπο, μόνο για ενεργές εγγραφές.
@@ -253,8 +253,6 @@ public class AppDbContext : DbContext
 
             e.Property(x => x.Amount).HasPrecision(18, 2);
 
-            // Ένα ενεργό budget ανά χρήστη / κατηγορία / μήνα
-            // (και ένα μόνο συνολικό, με CategoryId = null)
             e.HasIndex(x => new { x.UserId, x.CategoryId, x.Year, x.Month })
              .IsUnique()
              .HasFilter("[IsDeleted] = 0");
