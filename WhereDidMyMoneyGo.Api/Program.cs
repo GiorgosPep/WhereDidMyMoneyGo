@@ -45,8 +45,6 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 
 app.UseCors();
-
-// Order matters: Authentication (who you are) before Authorization (what you can do)
 app.UseAuthentication();
 app.UseAuthorization();
 
