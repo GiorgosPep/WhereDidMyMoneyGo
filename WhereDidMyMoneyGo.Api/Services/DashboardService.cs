@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using AutoMapper;
+using Microsoft.EntityFrameworkCore;
 using WhereDidMyMoneyGo.Api.Core.Exceptions;
 using WhereDidMyMoneyGo.Api.Dtos;
 using WhereDidMyMoneyGo.Api.Model;
@@ -11,11 +12,13 @@ public class DashboardService : IDashboardService
     private const int RecentTransactionCount = 5;
 
     private readonly IUnitOfWork _uow;
+    private readonly IMapper _mapper;
     private readonly ILogger<DashboardService> _logger;
 
-    public DashboardService(IUnitOfWork uow, ILogger<DashboardService> logger)
+    public DashboardService(IUnitOfWork uow, IMapper mapper, ILogger<DashboardService> logger)
     {
         _uow = uow;
+        _mapper = mapper;
         _logger = logger;
     }
 
@@ -163,16 +166,7 @@ public class DashboardService : IDashboardService
             .Take(RecentTransactionCount)
             .ToListAsync(ct);
 
-        return transactions
-            .Select(t => new TransactionResponse(
-                t.Id,
-                t.Amount,
-                t.Date,
-                t.Description,
-                t.CategoryId,
-                t.Category == null ? string.Empty : t.Category.Name,
-                t.Category == null ? string.Empty : t.Category.Type.ToString()))
-            .ToList();
+        return _mapper.Map<List<TransactionResponse>>(transactions);
     }
 
     private static void ValidateYearMonth(int year, int month)

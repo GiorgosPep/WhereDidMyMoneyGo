@@ -18,7 +18,6 @@ public static class CapabilityCodes
 
     /// <summary>
     /// Χρησιμοποιείται για να εγγραφεί ένα authorization policy ανά capability.
-    /// Όταν προσθέτεις νέο capability, πρόσθεσέ το ΚΑΙ εδώ.
     /// </summary>
     public static readonly string[] All =
     [

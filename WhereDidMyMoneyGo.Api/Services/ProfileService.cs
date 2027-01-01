@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using AutoMapper;
+using Microsoft.EntityFrameworkCore;
 using WhereDidMyMoneyGo.Api.Core.Exceptions;
 using WhereDidMyMoneyGo.Api.Dtos;
 using WhereDidMyMoneyGo.Api.Model;
@@ -9,16 +10,18 @@ namespace WhereDidMyMoneyGo.Api.Services;
 public class ProfileService : IProfileService
 {
     private readonly IUnitOfWork _uow;
+    private readonly IMapper _mapper;
     private readonly ILogger<ProfileService> _logger;
 
-    public ProfileService(IUnitOfWork uow, ILogger<ProfileService> logger)
+    public ProfileService(IUnitOfWork uow, IMapper mapper, ILogger<ProfileService> logger)
     {
         _uow = uow;
+        _mapper = mapper;
         _logger = logger;
     }
 
     public async Task<ProfileResponse> GetAsync(int userId, CancellationToken ct = default)
-        => Map(await LoadOrThrowAsync(userId, ct));
+        => _mapper.Map<ProfileResponse>(await LoadOrThrowAsync(userId, ct));
 
     public async Task<ProfileResponse> UpdateAsync(
         int userId, UpdateProfileRequest request, CancellationToken ct = default)
@@ -28,13 +31,12 @@ public class ProfileService : IProfileService
 
         var user = await LoadOrThrowAsync(userId, ct);
 
-        user.FirstName = firstName;
-        user.LastName = lastName;
+        _mapper.Map(request with { FirstName = firstName, LastName = lastName }, user);
 
         await _uow.SaveChangesAsync(ct);
 
         _logger.LogInformation("Profile updated for user {UserId}", userId);
-        return Map(user);
+        return _mapper.Map<ProfileResponse>(user);
     }
 
     private async Task<User> LoadOrThrowAsync(int userId, CancellationToken ct)
@@ -55,11 +57,4 @@ public class ProfileService : IProfileService
 
         return trimmed;
     }
-
-    private static ProfileResponse Map(User u) => new(
-        u.Id,
-        u.Email,
-        u.FirstName,
-        u.LastName,
-        u.Role?.Name ?? string.Empty);
 }

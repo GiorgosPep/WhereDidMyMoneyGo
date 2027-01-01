@@ -1,4 +1,5 @@
-﻿using WhereDidMyMoneyGo.Api.Authorization;
+﻿using AutoMapper;
+using WhereDidMyMoneyGo.Api.Authorization;
 using WhereDidMyMoneyGo.Api.Core.Exceptions;
 using WhereDidMyMoneyGo.Api.Core.Security;
 using WhereDidMyMoneyGo.Api.Dtos;
@@ -10,6 +11,7 @@ namespace WhereDidMyMoneyGo.Api.Services;
 public class AuthService : IAuthService
 {
     private readonly IUnitOfWork _uow;
+    private readonly IMapper _mapper;
     private readonly IPasswordHasher _hasher;
     private readonly ITokenService _tokenService;
     private readonly ILogger<AuthService> _logger;
@@ -17,12 +19,14 @@ public class AuthService : IAuthService
 
     public AuthService(
         IUnitOfWork uow,
+        IMapper mapper,
         IPasswordHasher hasher,
         ITokenService tokenService,
         IConfiguration configuration,
         ILogger<AuthService> logger)
     {
         _uow = uow;
+        _mapper = mapper;
         _hasher = hasher;
         _tokenService = tokenService;
         _logger = logger;
@@ -49,11 +53,9 @@ public class AuthService : IAuthService
             ?? throw new InvalidOperationException(
                 $"Role '{roleName}' was not found. Did the migrations run with the seed data?");
 
-        User user = new User();
+        User user = _mapper.Map<User>(request);
         user.Email = email;
         user.PasswordHash = _hasher.Hash(request.Password);
-        user.FirstName = request.FirstName.Trim();
-        user.LastName = request.LastName.Trim();
         user.IsActive = true;
         user.RoleId = role.Id;
         user.Role = role;
@@ -63,7 +65,7 @@ public class AuthService : IAuthService
 
         _logger.LogInformation("User {UserId} registered with email {Email} as {Role}", user.Id, email, role.Name);
 
-        return BuildAuthResponse(user, role);
+        return BuildAuthResponse(user);
     }
 
     public async Task<AuthResponse> LoginAsync(LoginRequest request, CancellationToken ct = default)
@@ -88,7 +90,7 @@ public class AuthService : IAuthService
 
         _logger.LogInformation("User {UserId} logged in", user.Id);
 
-        return BuildAuthResponse(user, user.Role);
+        return BuildAuthResponse(user);
     }
 
     // ---------------------------------------------------------------
@@ -122,25 +124,16 @@ public class AuthService : IAuthService
         return RoleNames.User;
     }
 
-    private AuthResponse BuildAuthResponse(User user, Role role)
+    /// <summary>
+    /// Requires user.Role with its RoleCapabilities and Capability to be loaded.
+    /// </summary>
+    private AuthResponse BuildAuthResponse(User user)
     {
-        List<string> capabilities = role.RoleCapabilities
-            .Select(rc => rc.Capability.Code)
-            .OrderBy(code => code)
-            .ToList();
+        AuthenticatedUser authenticatedUser = _mapper.Map<AuthenticatedUser>(user);
 
-        var (token, expiresAt) = _tokenService.GenerateAccessToken(user, capabilities);
+        var (token, expiresAt) = _tokenService.GenerateAccessToken(user, authenticatedUser.Capabilities);
 
-        return new AuthResponse(
-            token,
-            expiresAt,
-            new AuthenticatedUser(
-                user.Id,
-                user.Email,
-                user.FirstName,
-                user.LastName,
-                role.Name,
-                capabilities));
+        return new AuthResponse(token, expiresAt, authenticatedUser);
     }
 
     private static void ValidateName(string value, string fieldName)

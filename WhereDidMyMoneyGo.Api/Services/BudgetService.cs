@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using AutoMapper;
+using Microsoft.EntityFrameworkCore;
 using WhereDidMyMoneyGo.Api.Core.Exceptions;
 using WhereDidMyMoneyGo.Api.Dtos;
 using WhereDidMyMoneyGo.Api.Model;
@@ -9,11 +10,13 @@ namespace WhereDidMyMoneyGo.Api.Services;
 public class BudgetService : IBudgetService
 {
     private readonly IUnitOfWork _uow;
+    private readonly IMapper _mapper;
     private readonly ILogger<BudgetService> _logger;
 
-    public BudgetService(IUnitOfWork uow, ILogger<BudgetService> logger)
+    public BudgetService(IUnitOfWork uow, IMapper mapper, ILogger<BudgetService> logger)
     {
         _uow = uow;
+        _mapper = mapper;
         _logger = logger;
     }
 
@@ -21,13 +24,13 @@ public class BudgetService : IBudgetService
     {
         ValidateYearMonth(year, month);
         var budgets = await _uow.Budgets.GetForUserAndMonthAsync(userId, year, month, ct);
-        return budgets.Select(b => Map(b, b.Category)).ToList();
+        return _mapper.Map<List<BudgetResponse>>(budgets);
     }
 
     public async Task<BudgetResponse> GetByIdAsync(int userId, int budgetId, CancellationToken ct = default)
     {
         var budget = await LoadOwnedOrThrowAsync(userId, budgetId, ct);
-        return Map(budget, budget.Category);
+        return _mapper.Map<BudgetResponse>(budget);
     }
 
     public async Task<BudgetResponse> CreateAsync(int userId, CreateBudgetRequest request, CancellationToken ct = default)
@@ -49,19 +52,17 @@ public class BudgetService : IBudgetService
             throw new ConflictException("A budget already exists for this period.");
         }
 
-        Budget budget = new Budget();
+        Budget budget = _mapper.Map<Budget>(request);
         budget.UserId = userId;
-        budget.Year = request.Year;
-        budget.Month = request.Month;
-        budget.Amount = request.Amount;
-        budget.CategoryId = request.CategoryId;
+        // Already tracked (or null for an overall budget), so EF will not insert it again.
+        budget.Category = category;
 
         await _uow.Budgets.AddAsync(budget, ct);
         await _uow.SaveChangesAsync(ct);
 
         _logger.LogInformation("Budget {BudgetId} created for user {UserId}", budget.Id, userId);
 
-        return Map(budget, category);
+        return _mapper.Map<BudgetResponse>(budget);
     }
 
     public async Task<BudgetResponse> UpdateAsync(int userId, int budgetId, UpdateBudgetRequest request, CancellationToken ct = default)
@@ -69,13 +70,13 @@ public class BudgetService : IBudgetService
         ValidateAmount(request.Amount);
 
         var budget = await LoadOwnedOrThrowAsync(userId, budgetId, ct);
-        budget.Amount = request.Amount;
+        _mapper.Map(request, budget);
 
         await _uow.SaveChangesAsync(ct);
 
         _logger.LogInformation("Budget {BudgetId} updated for user {UserId}", budgetId, userId);
 
-        return Map(budget, budget.Category);
+        return _mapper.Map<BudgetResponse>(budget);
     }
 
     public async Task DeleteAsync(int userId, int budgetId, CancellationToken ct = default)
@@ -163,17 +164,5 @@ public class BudgetService : IBudgetService
         {
             throw new ValidationException("Amount", "Amount must be greater than zero.");
         }
-    }
-
-    private static BudgetResponse Map(Budget budget, Category? category)
-    {
-        string? categoryName = null;
-
-        if (category != null)
-        {
-            categoryName = category.Name;
-        }
-
-        return new BudgetResponse(budget.Id, budget.Year, budget.Month, budget.Amount, budget.CategoryId, categoryName);
     }
 }

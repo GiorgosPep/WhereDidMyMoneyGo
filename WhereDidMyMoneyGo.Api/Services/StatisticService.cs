@@ -116,7 +116,7 @@ public class StatisticsService : IStatisticsService
 
     private static void ValidateYear(int year)
     {
-        if (year < 2000 || year > 2100)
+        if (year < 1900 || year > 2200)
         {
             throw new ValidationException("Year", "Invalid year.");
         }

@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using AutoMapper;
+using Microsoft.EntityFrameworkCore;
 using WhereDidMyMoneyGo.Api.Core.Exceptions;
 using WhereDidMyMoneyGo.Api.Core.Security;
 using WhereDidMyMoneyGo.Api.Dtos;
@@ -10,12 +11,14 @@ namespace WhereDidMyMoneyGo.Api.Services;
 public class UserAdminService : IUserAdminService
 {
     private readonly IUnitOfWork _uow;
+    private readonly IMapper _mapper;
     private readonly IPasswordHasher _hasher;
     private readonly ILogger<UserAdminService> _logger;
 
-    public UserAdminService(IUnitOfWork uow, IPasswordHasher hasher, ILogger<UserAdminService> logger)
+    public UserAdminService(IUnitOfWork uow, IMapper mapper, IPasswordHasher hasher, ILogger<UserAdminService> logger)
     {
         _uow = uow;
+        _mapper = mapper;
         _hasher = hasher;
         _logger = logger;
     }
@@ -28,13 +31,13 @@ public class UserAdminService : IUserAdminService
             .OrderBy(u => u.Email)
             .ToListAsync(ct);
 
-        return users.Select(Map).ToList();
+        return _mapper.Map<List<AdminUserResponse>>(users);
     }
 
     public async Task<AdminUserResponse> GetByIdAsync(int userId, CancellationToken ct = default)
     {
         var user = await LoadOrThrowAsync(userId, ct);
-        return Map(user);
+        return _mapper.Map<AdminUserResponse>(user);
     }
 
     public async Task<AdminUserResponse> CreateAsync(CreateUserRequest request, CancellationToken ct = default)
@@ -53,11 +56,9 @@ public class UserAdminService : IUserAdminService
 
         Role role = await ResolveRoleAsync(request.Role, ct);
 
-        User user = new User();
+        User user = _mapper.Map<User>(request);
         user.Email = email;
         user.PasswordHash = _hasher.Hash(request.Password);
-        user.FirstName = request.FirstName.Trim();
-        user.LastName = request.LastName.Trim();
         user.IsActive = true;
         user.RoleId = role.Id;
         user.Role = role;
@@ -67,7 +68,7 @@ public class UserAdminService : IUserAdminService
 
         _logger.LogInformation("Admin created user {UserId} with role {Role}", user.Id, role.Name);
 
-        return Map(user);
+        return _mapper.Map<AdminUserResponse>(user);
     }
 
     public async Task<AdminUserResponse> UpdateRoleAsync(
@@ -90,7 +91,7 @@ public class UserAdminService : IUserAdminService
 
         _logger.LogInformation("Admin changed role of user {UserId} to {Role}", userId, role.Name);
 
-        return Map(user);
+        return _mapper.Map<AdminUserResponse>(user);
     }
 
     public async Task<AdminUserResponse> SetActiveAsync(
@@ -108,7 +109,7 @@ public class UserAdminService : IUserAdminService
 
         _logger.LogInformation("Admin set user {UserId} active = {IsActive}", userId, isActive);
 
-        return Map(user);
+        return _mapper.Map<AdminUserResponse>(user);
     }
 
     public async Task DeleteAsync(int userId, int actingAdminId, CancellationToken ct = default)
@@ -134,7 +135,7 @@ public class UserAdminService : IUserAdminService
             .OrderBy(r => r.Name)
             .ToListAsync(ct);
 
-        return roles.Select(r => new RoleResponse(r.Id, r.Name)).ToList();
+        return _mapper.Map<List<RoleResponse>>(roles);
     }
 
     // ---------------------------------------------------------------
@@ -185,17 +186,5 @@ public class UserAdminService : IUserAdminService
         {
             throw new ValidationException(fieldName, "Maximum length is 100 characters.");
         }
-    }
-
-    private static AdminUserResponse Map(User user)
-    {
-        return new AdminUserResponse(
-            user.Id,
-            user.Email,
-            user.FirstName,
-            user.LastName,
-            user.Role == null ? string.Empty : user.Role.Name,
-            user.IsActive,
-            user.Created);
     }
 }

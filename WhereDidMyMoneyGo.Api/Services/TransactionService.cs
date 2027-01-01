@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using AutoMapper;
+using Microsoft.EntityFrameworkCore;
 using WhereDidMyMoneyGo.Api.Core.Exceptions;
 using WhereDidMyMoneyGo.Api.Dtos;
 using WhereDidMyMoneyGo.Api.Model;
@@ -9,11 +10,13 @@ namespace WhereDidMyMoneyGo.Api.Services;
 public class TransactionService : ITransactionService
 {
     private readonly IUnitOfWork _uow;
+    private readonly IMapper _mapper;
     private readonly ILogger<TransactionService> _logger;
 
-    public TransactionService(IUnitOfWork uow, ILogger<TransactionService> logger)
+    public TransactionService(IUnitOfWork uow, IMapper mapper, ILogger<TransactionService> logger)
     {
         _uow = uow;
+        _mapper = mapper;
         _logger = logger;
     }
 
@@ -25,14 +28,14 @@ public class TransactionService : ITransactionService
                 "Η αρχική ημερομηνία πρέπει να είναι πριν ή ίδια με την τελική.");
 
         var items = await _uow.Transactions.GetForUserInRangeAsync(userId, from, to, ct);
-        return items.Select(t => Map(t, t.Category)).ToList();
+        return _mapper.Map<List<TransactionResponse>>(items);
     }
 
     public async Task<TransactionResponse> GetByIdAsync(
         int userId, int transactionId, CancellationToken ct = default)
     {
         var tx = await LoadOwnedOrThrowAsync(userId, transactionId, ct);
-        return Map(tx, tx.Category);
+        return _mapper.Map<TransactionResponse>(tx);
     }
 
     public async Task<TransactionResponse> CreateAsync(
@@ -42,20 +45,16 @@ public class TransactionService : ITransactionService
 
         var category = await ResolveAccessibleCategoryAsync(userId, request.CategoryId, ct);
 
-        var tx = new Transaction
-        {
-            UserId = userId,
-            Amount = request.Amount,
-            Date = request.Date,
-            Description = request.Description?.Trim(),
-            CategoryId = category.Id
-        };
+        var tx = _mapper.Map<Transaction>(request);
+        tx.UserId = userId;
+        // Already tracked, so EF will not insert it again.
+        tx.Category = category;
 
         await _uow.Transactions.AddAsync(tx, ct);
         await _uow.SaveChangesAsync(ct);
 
         _logger.LogInformation("Transaction {TransactionId} created for user {UserId}", tx.Id, userId);
-        return Map(tx, category);
+        return _mapper.Map<TransactionResponse>(tx);
     }
 
     public async Task<TransactionResponse> UpdateAsync(
@@ -66,15 +65,13 @@ public class TransactionService : ITransactionService
         var tx = await LoadOwnedOrThrowAsync(userId, transactionId, ct);
         var category = await ResolveAccessibleCategoryAsync(userId, request.CategoryId, ct);
 
-        tx.Amount = request.Amount;
-        tx.Date = request.Date;
-        tx.Description = request.Description?.Trim();
-        tx.CategoryId = category.Id;
+        _mapper.Map(request, tx);
+        tx.Category = category;
 
         await _uow.SaveChangesAsync(ct);
 
         _logger.LogInformation("Transaction {TransactionId} updated for user {UserId}", tx.Id, userId);
-        return Map(tx, category);
+        return _mapper.Map<TransactionResponse>(tx);
     }
 
     public async Task DeleteAsync(int userId, int transactionId, CancellationToken ct = default)
@@ -122,13 +119,4 @@ public class TransactionService : ITransactionService
             throw new ValidationException(nameof(CreateTransactionRequest.Amount),
                 "Το ποσό πρέπει να είναι μεγαλύτερο του μηδενός.");
     }
-
-    private static TransactionResponse Map(Transaction t, Category? category) => new(
-        t.Id,
-        t.Amount,
-        t.Date,
-        t.Description,
-        t.CategoryId,
-        category?.Name ?? "(άγνωστη κατηγορία)",
-        category?.Type.ToString() ?? "Unknown");
 }

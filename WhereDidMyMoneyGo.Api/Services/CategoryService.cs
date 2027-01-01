@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using AutoMapper;
+using Microsoft.EntityFrameworkCore;
 using WhereDidMyMoneyGo.Api.Core.Exceptions;
 using WhereDidMyMoneyGo.Api.Dtos;
 using WhereDidMyMoneyGo.Api.Model;
@@ -9,25 +10,27 @@ namespace WhereDidMyMoneyGo.Api.Services;
 public class CategoryService : ICategoryService
 {
     private readonly IUnitOfWork _uow;
+    private readonly IMapper _mapper;
     private readonly ILogger<CategoryService> _logger;
 
-    public CategoryService(IUnitOfWork uow, ILogger<CategoryService> logger)
+    public CategoryService(IUnitOfWork uow, IMapper mapper, ILogger<CategoryService> logger)
     {
         _uow = uow;
+        _mapper = mapper;
         _logger = logger;
     }
 
     public async Task<IReadOnlyList<CategoryResponse>> GetAccessibleForUserAsync(int userId, CancellationToken ct = default)
     {
         var categories = await _uow.Categories.GetAccessibleForUserAsync(userId, ct);
-        return categories.Select(Map).ToList();
+        return _mapper.Map<List<CategoryResponse>>(categories);
     }
 
     public async Task<CategoryResponse> GetByIdAsync(int userId, int categoryId, CancellationToken ct = default)
     {
         var category = await _uow.Categories.FirstOrDefaultAsync(c => c.Id == categoryId, ct);
 
-        if (category == null)
+        if (category is null)
         {
             throw new NotFoundException("Category", categoryId);
         }
@@ -38,7 +41,7 @@ public class CategoryService : ICategoryService
             throw new ForbiddenException();
         }
 
-        return Map(category);
+        return _mapper.Map<CategoryResponse>(category);
     }
 
     public async Task<CategoryResponse> CreateAsync(int userId, CreateCategoryRequest request, CancellationToken ct = default)
@@ -58,11 +61,7 @@ public class CategoryService : ICategoryService
             throw new ConflictException("A category with this name and type already exists.");
         }
 
-        Category category = new Category();
-        category.Name = name;
-        category.Type = request.Type;
-        category.Color = request.Color;
-        category.Icon = request.Icon;
+        Category category = _mapper.Map<Category>(request with { Name = name });
         category.UserId = userId;
 
         await _uow.Categories.AddAsync(category, ct);
@@ -70,7 +69,7 @@ public class CategoryService : ICategoryService
 
         _logger.LogInformation("Category {CategoryId} created for user {UserId}", category.Id, userId);
 
-        return Map(category);
+        return _mapper.Map<CategoryResponse>(category);
     }
 
     public async Task<CategoryResponse> UpdateAsync(int userId, int categoryId, UpdateCategoryRequest request, CancellationToken ct = default)
@@ -87,15 +86,13 @@ public class CategoryService : ICategoryService
             throw new ConflictException("Another category with this name and type already exists.");
         }
 
-        category.Name = name;
-        category.Color = request.Color;
-        category.Icon = request.Icon;
+        _mapper.Map(request with { Name = name }, category);
 
         await _uow.SaveChangesAsync(ct);
 
         _logger.LogInformation("Category {CategoryId} updated for user {UserId}", categoryId, userId);
 
-        return Map(category);
+        return _mapper.Map<CategoryResponse>(category);
     }
 
     public async Task DeleteAsync(int userId, int categoryId, CancellationToken ct = default)
@@ -151,18 +148,5 @@ public class CategoryService : ICategoryService
         }
 
         return trimmed;
-    }
-
-    private static CategoryResponse Map(Category category)
-    {
-        bool isGlobal = category.UserId == null;
-
-        return new CategoryResponse(
-            category.Id,
-            category.Name,
-            category.Type.ToString(),
-            category.Color,
-            category.Icon,
-            isGlobal);
     }
 }
